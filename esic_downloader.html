@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ESIC e-Pehchan Card Downloader</title>
+<style>
+:root{
+  --bg:#f4f6fa; --card:#fff; --text:#1a2332; --muted:#64718a; --line:#e2e7f0;
+  --accent:#2457d6; --accent-ink:#fff; --accent-soft:#e8eefc;
+  --ok:#14804a; --ok-bg:#e3f6ec; --warn:#a15c00; --warn-bg:#fff1d6;
+  --err:#c0262d; --err-bg:#fde8e9; --info:#2457d6; --info-bg:#e8eefc;
+  --gray-bg:#eceff5; --mono:ui-monospace,SFMono-Regular,Consolas,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0e131d; --card:#161d2b; --text:#e6ebf5; --muted:#93a0b5; --line:#25304a;
+    --accent:#6c93ff; --accent-ink:#0b1020; --accent-soft:#1c2a4d;
+    --ok:#56d18d; --ok-bg:#133425; --warn:#f2b45a; --warn-bg:#3a2b10;
+    --err:#ff8087; --err-bg:#401a1e; --info:#8fb0ff; --info-bg:#1c2a4d; --gray-bg:#212b40;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
+  padding:16px 24px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:38px;height:38px;border-radius:10px;background:var(--accent);color:var(--accent-ink);
+  display:grid;place-items:center;font-weight:700;font-size:20px}
+h1{font-size:17px;margin:0}
+.sub{margin:0;color:var(--muted);font-size:12.5px}
+main{max-width:1180px;margin:0 auto;padding:20px 24px 60px;display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.card h2{font-size:14px;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+.step{width:22px;height:22px;border-radius:50%;background:var(--accent-soft);color:var(--accent);
+  display:grid;place-items:center;font-size:12px;font-weight:700}
+.pill{padding:4px 12px;border-radius:999px;font-weight:600;font-size:12.5px;background:var(--gray-bg);color:var(--muted)}
+.pill.blue{background:var(--info-bg);color:var(--info)} .pill.green{background:var(--ok-bg);color:var(--ok)}
+.pill.amber{background:var(--warn-bg);color:var(--warn)} .pill.red{background:var(--err-bg);color:var(--err)}
+.banner{padding:10px 14px;border-radius:10px;margin-bottom:12px;font-size:13.5px;background:var(--info-bg);color:var(--info)}
+.banner.warn{background:var(--warn-bg);color:var(--warn)} .banner.err{background:var(--err-bg);color:var(--err)}
+.banner.ok{background:var(--ok-bg);color:var(--ok)}
+[hidden]{display:none!important}
+.sigbox{display:grid;grid-template-columns:200px 1fr;gap:18px;align-items:start}
+@media(max-width:700px){.sigbox{grid-template-columns:1fr}}
+.sigprev{height:110px;border:1px dashed var(--line);border-radius:10px;display:grid;place-items:center;color:var(--muted);
+  font-size:12.5px;text-align:center;padding:6px;cursor:pointer;
+  background-image:linear-gradient(45deg,var(--bg) 25%,transparent 25%,transparent 75%,var(--bg) 75%),linear-gradient(45deg,var(--bg) 25%,transparent 25%,transparent 75%,var(--bg) 75%);
+  background-size:14px 14px;background-position:0 0,7px 7px}
+.sigprev:hover{border-color:var(--accent)}
+.sigprev img{max-width:100%;max-height:96px;object-fit:contain}
+.sliders{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:10px 0}
+input[type=range]{width:100%}
+#sigPreviewWrap iframe{width:100%;height:640px;border:1px solid var(--line);border-radius:10px;margin-top:12px;background:#fff}
+
+.drop{border:2px dashed var(--line);border-radius:12px;padding:22px;text-align:center;color:var(--muted);
+  transition:.15s;cursor:pointer}
+.drop:hover,.drop.over{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.drop strong{color:var(--text)}
+.filebar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{background:var(--gray-bg);border-radius:6px;padding:2px 8px;font-size:12px;color:var(--muted)}
+.chip b{color:var(--text);font-weight:600}
+
+button,.btn{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--text);
+  padding:8px 14px;border-radius:9px;cursor:pointer;font-weight:600;text-decoration:none;display:inline-block}
+button:hover:not(:disabled),.btn:hover{border-color:var(--accent);color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+button.primary:hover:not(:disabled){filter:brightness(1.08);color:var(--accent-ink)}
+button.danger{color:var(--err)} button.danger:hover:not(:disabled){border-color:var(--err);color:var(--err)}
+button:disabled{opacity:.5;cursor:not-allowed}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.spacer{flex:1}
+
+details{margin-top:14px}
+summary{cursor:pointer;font-weight:600;color:var(--muted)}
+.settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:12px}
+label.f{display:grid;gap:4px;font-size:12.5px;color:var(--muted)}
+input[type=number],input[type=text],input[type=search]{font:inherit;padding:7px 10px;border:1px solid var(--line);
+  border-radius:8px;background:var(--bg);color:var(--text);width:100%}
+input:focus{outline:2px solid var(--accent);outline-offset:-1px}
+label.chk{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--text)}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:14px 0 4px}
+.stat{background:var(--bg);border-radius:10px;padding:10px 12px}
+.stat .n{font-size:22px;font-weight:700;line-height:1.1}
+.stat .l{font-size:12px;color:var(--muted)}
+.stat.ok .n{color:var(--ok)} .stat.warn .n{color:var(--warn)} .stat.err .n{color:var(--err)}
+.bar{height:10px;border-radius:99px;background:var(--gray-bg);overflow:hidden;display:flex}
+.bar i{display:block;height:100%;transition:width .4s}
+.bar .b-ok{background:var(--ok)} .bar .b-warn{background:#e0a030} .bar .b-err{background:var(--err)}
+.now{margin-top:10px;font-size:13px;color:var(--muted);min-height:20px}
+.now b{color:var(--text)}
+
+.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.tools input[type=search]{max-width:260px}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.seg button{padding:5px 11px;font-size:12.5px;border-radius:99px}
+.seg button.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:10px;max-height:520px}
+table{border-collapse:collapse;width:100%;min-width:720px}
+th,td{padding:8px 12px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{position:sticky;top:0;background:var(--bg);font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+td.wrap{white-space:normal;max-width:340px;color:var(--muted);font-size:12.5px}
+tr.cur td{background:var(--accent-soft)}
+tr:last-child td{border-bottom:0}
+td.mono{font-family:var(--mono);font-size:12.5px}
+.badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;background:var(--gray-bg);color:var(--muted)}
+.badge.downloaded{background:var(--ok-bg);color:var(--ok)} .badge.notfound,.badge.missing{background:var(--warn-bg);color:var(--warn)}
+.badge.error{background:var(--err-bg);color:var(--err)} .badge.processing{background:var(--info-bg);color:var(--info)}
+.pager{display:flex;gap:10px;align-items:center;justify-content:flex-end;margin-top:10px;color:var(--muted);font-size:12.5px}
+.pager button{padding:4px 10px}
+.empty{padding:30px;text-align:center;color:var(--muted)}
+
+#log{font:12.5px/1.55 var(--mono);background:#0c1018;color:#c9d3e6;border-radius:10px;padding:12px 14px;
+  height:260px;overflow:auto;white-space:pre-wrap;word-break:break-word}
+#log .t{color:#5d6b86;margin-right:8px}
+#log .ok{color:#56d18d} #log .warn{color:#f2b45a} #log .err{color:#ff8087} #log .dim{color:#8d9ab2}
+.hint{color:var(--muted);font-size:12.5px;margin:8px 0 0}
+a.link{color:var(--accent);font-weight:600;text-decoration:none} a.link:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="logo">e</div>
+    <div>
+      <h1>ESIC e-Pehchan Card Downloader</h1>
+      <p class="sub">Bulk-download e-Pehchan cards as PDF from your Employer Portal session</p>
+    </div>
+  </div>
+  <div id="phasePill" class="pill">Connecting…</div>
+</header>
+
+<main>
+  <div id="offline" class="banner err" hidden>
+    Cannot reach the local server. Make sure <b>python esic_web.py</b> is still running in its window.
+  </div>
+
+  <!-- 1. FILE -->
+  <section class="card">
+    <h2><span class="step">1</span> Employee list</h2>
+
+    <div id="dropZone" class="drop">
+      <div><strong>Drop your Excel here</strong> or click to choose</div>
+      <div style="font-size:12.5px;margin-top:4px">.xlsx / .xls / .csv — needs columns <b>Name</b> and <b>ESIC IP No.</b>
+        (optional: Employee ID, S.No, Status)</div>
+      <input id="fileInput" type="file" accept=".xlsx,.xls,.xlsm,.csv" hidden>
+    </div>
+
+    <div id="fileBar" class="filebar" hidden>
+      <div><b id="fileName"></b> · <span id="fileRows"></span></div>
+      <div class="chips" id="colChips"></div>
+      <span class="spacer"></span>
+      <button id="btnReset">Choose another file</button>
+    </div>
+    <p class="hint"><a class="link" href="/api/sample">Download a sample template</a></p>
+
+    <details>
+      <summary>Settings</summary>
+      <div class="settings">
+        <label class="f">Attempts per employee<input id="sRetries" type="number" min="1" max="5" value="2"></label>
+        <label class="f">Pause between steps (seconds)<input id="sPause" type="number" min="0.5" max="30" step="0.5" value="1.5"></label>
+        <label class="f">Portal wait timeout (seconds)<input id="sTimeout" type="number" min="10" max="180" value="30"></label>
+        <label class="f">PDF folder (blank = default “EPehchan_Cards”)<input id="sOut" type="text" placeholder="C:\ESIC\Cards"></label>
+      </div>
+      <label class="chk" style="margin-top:12px"><input id="sForce" type="checkbox"> Re-download employees already marked “Downloaded”</label>
+    </details>
+  </section>
+
+  <!-- 2. SIGNATURE -->
+  <section class="card">
+    <h2><span class="step">2</span> Employer signature &amp; stamp (auto-sign)</h2>
+    <div class="sigbox">
+      <div>
+        <div id="sigPrev" class="sigprev" title="Click to upload"><span>Click to upload<br>PNG / JPG</span></div>
+        <input id="sigInput" type="file" accept="image/png,image/jpeg" hidden>
+      </div>
+      <div>
+        <label class="chk"><input id="sSign" type="checkbox" checked>
+          Automatically sign <b>page 2</b> (“Signature / Stamp of ESIC Officer / Employer”) of every PDF right after it is downloaded</label>
+        <div class="sliders">
+          <label class="f">Size: <b id="vScale">100</b>%<input id="sScale" type="range" min="20" max="200" step="5" value="100"></label>
+          <label class="f">Move right/left: <b id="vDx">0</b> pt<input id="sDx" type="range" min="-120" max="120" step="2" value="0"></label>
+          <label class="f">Move down/up: <b id="vDy">0</b> pt<input id="sDy" type="range" min="-80" max="80" step="2" value="0"></label>
+        </div>
+        <div class="row">
+          <button id="btnSigPick">Upload signature image</button>
+          <button id="btnSigTest" disabled>Test on a PDF…</button>
+          <button id="btnSigDel" class="danger" disabled>Remove</button>
+          <input id="sigTestInput" type="file" accept="application/pdf" hidden>
+        </div>
+        <p class="hint" id="sigHint">Use a PNG with a transparent background for the best result. Use “Test on a PDF…” to pick any downloaded
+          e-Pehchan PDF, check where the signature lands, and tune size/position before the real run.</p>
+      </div>
+    </div>
+    <div id="sigPreviewWrap" hidden>
+      <div class="row" style="margin-top:12px"><b>Preview (page 2)</b><span class="spacer"></span><button id="btnPrevClose">Close preview</button></div>
+      <iframe id="sigFrame" title="Signed PDF preview"></iframe>
+    </div>
+  </section>
+
+  <!-- 3. RUN -->
+  <section class="card">
+    <h2><span class="step">3</span> Run</h2>
+    <div id="notice" class="banner" hidden></div>
+    <div id="runMsg" class="banner"></div>
+
+    <div class="row">
+      <button id="btnOpen" class="primary" hidden>Open ESIC portal in browser</button>
+      <button id="btnBegin" class="primary" hidden>Start downloading</button>
+      <button id="btnPause" hidden>Pause</button>
+      <button id="btnStop" class="danger" hidden>Stop after current employee</button>
+      <button id="btnRerun" class="primary" hidden>Continue with remaining</button>
+      <button id="btnClose" class="danger" hidden>Close browser</button>
+      <span class="spacer"></span>
+      <button id="btnFolder">Open PDF folder</button>
+      <button id="btnExport" disabled>Download updated Excel</button>
+    </div>
+    <p class="hint" id="autosaveHint"></p>
+
+    <div class="stats">
+      <div class="stat"><div class="n" id="cTotal">0</div><div class="l">Total</div></div>
+      <div class="stat ok"><div class="n" id="cDown">0</div><div class="l">Downloaded</div></div>
+      <div class="stat warn"><div class="n" id="cNF">0</div><div class="l">Not found / IP missing</div></div>
+      <div class="stat err"><div class="n" id="cErr">0</div><div class="l">Errors</div></div>
+      <div class="stat"><div class="n" id="cPend">0</div><div class="l">Pending</div></div>
+    </div>
+    <div class="bar" title="Progress"><i class="b-ok" id="barOk" style="width:0"></i><i class="b-warn" id="barWarn" style="width:0"></i><i class="b-err" id="barErr" style="width:0"></i></div>
+    <div class="now" id="now"></div>
+  </section>
+
+  <!-- 3. TABLE -->
+  <section class="card">
+    <h2><span class="step">4</span> Employees</h2>
+    <div class="tools">
+      <input id="search" type="search" placeholder="Search name, ID, IP number…">
+      <div class="seg" id="filters">
+        <button data-f="all" class="on">All</button>
+        <button data-f="pending">Pending</button>
+        <button data-f="downloaded">Downloaded</button>
+        <button data-f="notfound">Not found</button>
+        <button data-f="missing">IP missing</button>
+        <button data-f="error">Errors</button>
+      </div>
+      <span class="spacer"></span>
+      <label class="chk"><input id="follow" type="checkbox" checked> Follow current</label>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>#</th><th>Employee ID</th><th>Name</th><th>IP number</th><th>Status</th><th>Remarks</th><th>PDF</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <div id="empty" class="empty">Load an employee file to see the list.</div>
+    </div>
+    <div class="pager">
+      <span id="pageInfo"></span>
+      <button id="prev">‹ Prev</button><button id="next">Next ›</button>
+    </div>
+  </section>
+
+  <!-- 4. LOG -->
+  <section class="card">
+    <h2><span class="step">5</span> Activity log</h2>
+    <div id="log"></div>
+  </section>
+</main>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const PAGE = 100;
+let S = null, items = [], logCount = 0, ver = -1;
+let filter = "all", query = "", page = 0;
+let tableDirty = true, lastCur = null, settingsFilled = false, fails = 0, sigTs = -1;
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function api(path, opt = {}) {
+  const r = await fetch(path, opt);
+  let j = {};
+  try { j = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error(j.error || ("HTTP " + r.status));
+  return j;
+}
+const post = (p, body) => api(p, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {})});
+
+function settings() {
+  return {
+    retries: +$("#sRetries").value || 2, pause: +$("#sPause").value || 1.5,
+    timeout: +$("#sTimeout").value || 30, out_dir: $("#sOut").value.trim(), force: $("#sForce").checked,
+    sign: $("#sSign").checked, sig_scale: +$("#sScale").value, sig_dx: +$("#sDx").value, sig_dy: +$("#sDy").value
+  };
+}
+
+function toast(kind, text) {
+  const n = $("#notice");
+  n.className = "banner " + kind; n.textContent = text; n.hidden = false;
+  clearTimeout(toast.t); toast.t = setTimeout(() => { if (!S || !S.notice) n.hidden = true; }, 6000);
+}
+async function act(fn) { try { await fn(); await poll(); } catch (e) { toast("err", e.message); } }
+
+/* ---------- uploads ---------- */
+async function upload(file) {
+  if (!file) return;
+  try {
+    await api("/api/upload?name=" + encodeURIComponent(file.name), {method: "POST", body: file});
+    page = 0; filter = "all"; markFilter(); await poll();
+  } catch (e) { toast("err", e.message); }
+}
+const dz = $("#dropZone"), fi = $("#fileInput");
+dz.addEventListener("click", () => fi.click());
+fi.addEventListener("change", () => { upload(fi.files[0]); fi.value = ""; });
+["dragenter", "dragover"].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove("over"); }));
+dz.addEventListener("drop", e => upload(e.dataTransfer.files[0]));
+
+/* ---------- signature ---------- */
+function syncSliders() { $("#vScale").textContent = $("#sScale").value; $("#vDx").textContent = $("#sDx").value; $("#vDy").textContent = $("#sDy").value; }
+["#sScale", "#sDx", "#sDy"].forEach(id => $(id).addEventListener("input", syncSliders));
+$("#sigPrev").onclick = $("#btnSigPick").onclick = () => $("#sigInput").click();
+$("#sigInput").addEventListener("change", async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try { await api("/api/signature", {method: "POST", body: f}); toast("ok", "Signature saved."); await poll(); }
+  catch (err) { toast("err", err.message); }
+});
+$("#btnSigDel").onclick = () => { if (confirm("Remove the saved signature image?")) act(() => post("/api/signature-delete")); };
+$("#btnSigTest").onclick = () => $("#sigTestInput").click();
+$("#sigTestInput").addEventListener("change", async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try {
+    const q = `scale=${$("#sScale").value}&dx=${$("#sDx").value}&dy=${$("#sDy").value}`;
+    const r = await fetch("/api/sign-test?" + q, {method: "POST", body: f});
+    if (!r.ok) { let m = "Test failed"; try { m = (await r.json()).error; } catch (x) {} throw new Error(m); }
+    const url = URL.createObjectURL(await r.blob());
+    $("#sigFrame").src = url + "#page=2"; $("#sigPreviewWrap").hidden = false;
+    $("#sigPreviewWrap").scrollIntoView({behavior: "smooth", block: "nearest"});
+  } catch (err) { toast("err", err.message); }
+});
+$("#btnPrevClose").onclick = () => { $("#sigPreviewWrap").hidden = true; $("#sigFrame").src = "about:blank"; };
+
+/* ---------- buttons ---------- */
+$("#btnReset").onclick = () => act(() => post("/api/reset"));
+$("#btnOpen").onclick = () => act(() => post("/api/start", settings()));
+$("#btnBegin").onclick = () => act(() => post("/api/begin"));
+$("#btnPause").onclick = () => act(() => post("/api/pause", {paused: !(S && S.paused)}));
+$("#btnStop").onclick = () => act(() => post("/api/stop"));
+$("#btnRerun").onclick = () => act(() => post("/api/rerun", settings()));
+$("#btnClose").onclick = () => { if (confirm("Close the ESIC browser window? This ends your portal session.")) act(() => post("/api/close")); };
+$("#btnFolder").onclick = () => act(() => post("/api/openfolder"));
+$("#btnExport").onclick = () => { window.location = "/api/export"; };
+
+/* ---------- table controls ---------- */
+$("#search").addEventListener("input", e => { query = e.target.value; page = 0; tableDirty = true; render(); });
+$("#filters").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  filter = b.dataset.f; page = 0; tableDirty = true; markFilter(); render();
+});
+function markFilter() { document.querySelectorAll("#filters button").forEach(b => b.classList.toggle("on", b.dataset.f === filter)); }
+$("#prev").onclick = () => { $("#follow").checked = false; page = Math.max(0, page - 1); tableDirty = true; render(); };
+$("#next").onclick = () => { $("#follow").checked = false; page++; tableDirty = true; render(); };
+
+function statusKey(it) {
+  const s = (it.status || "").toLowerCase();
+  if (s.startsWith("downloaded")) return "downloaded";
+  if (s.startsWith("not found")) return "notfound";
+  if (s.startsWith("ip number missing")) return "missing";
+  if (s.startsWith("error")) return "error";
+  return "pending";
+}
+const BADGE = {downloaded: "Downloaded", notfound: "Not found", missing: "IP missing", error: "Error", pending: "Pending"};
+
+function filtered() {
+  const q = query.trim().toLowerCase();
+  return items.filter(it => {
+    if (filter !== "all" && statusKey(it) !== filter) return false;
+    return !q || (it.emp + " " + it.name + " " + it.ip + " " + it.remark).toLowerCase().includes(q);
+  });
+}
+
+/* ---------- render ---------- */
+const PHASES = {
+  idle: ["Waiting for file", ""], loaded: ["Ready", "blue"], launching: ["Opening browser…", "amber"],
+  waiting_login: ["Waiting for login", "amber"], running: ["Running", "green"], need_login: ["Login needed", "red"],
+  finished: ["Finished", "green"], stopped: ["Stopped", ""]
+};
+
+function render() {
+  if (!S) return;
+  const ph = S.phase;
+  let [label, cls] = PHASES[ph] || [ph, ""];
+  if (ph === "running" && S.paused) { label = "Paused"; cls = "amber"; }
+  if (ph === "running" && S.stopping) { label = "Stopping…"; cls = "amber"; }
+  const pill = $("#phasePill"); pill.textContent = label; pill.className = "pill " + cls;
+
+  /* file card */
+  const has = S.total > 0 || !!S.file_name;
+  $("#dropZone").hidden = has; $("#fileBar").hidden = !has;
+  if (has) {
+    $("#fileName").textContent = S.file_name; $("#fileRows").textContent = S.total + " employees";
+    const c = S.columns || {};
+    $("#colChips").innerHTML = [["Name", c.name], ["IP", c.ip], ["ID", c.emp], ["Status", c.status]]
+      .filter(x => x[1]).map(x => `<span class="chip">${x[0]}: <b>${esc(x[1])}</b></span>`).join("");
+  }
+  $("#btnReset").disabled = ["launching", "waiting_login", "running", "need_login", "finished", "stopped"].includes(ph);
+  if (!settingsFilled && S.settings) {
+    $("#sRetries").value = S.settings.retries; $("#sPause").value = S.settings.pause;
+    $("#sTimeout").value = S.settings.timeout; $("#sOut").value = S.settings.out_dir; $("#sForce").checked = S.settings.force;
+    $("#sSign").checked = S.settings.sign; $("#sScale").value = S.settings.sig_scale;
+    $("#sDx").value = S.settings.sig_dx; $("#sDy").value = S.settings.sig_dy; syncSliders();
+    settingsFilled = true;
+  }
+
+  /* signature card */
+  const sg = S.signature || {loaded: false, ts: 0};
+  if (sg.ts !== sigTs) {
+    sigTs = sg.ts;
+    $("#sigPrev").innerHTML = sg.loaded ? `<img alt="Signature" src="/api/signature?t=${sg.ts}">` : "<span>Click to upload<br>PNG / JPG</span>";
+  }
+  $("#btnSigTest").disabled = !sg.loaded; $("#btnSigDel").disabled = !sg.loaded;
+  $("#btnSigPick").textContent = sg.loaded ? "Replace signature image" : "Upload signature image";
+
+  /* notices & messages */
+  const nb = $("#notice");
+  if (S.notice) { nb.className = "banner " + (S.notice.kind === "error" ? "err" : "info"); nb.textContent = S.notice.text; nb.hidden = false; }
+  else if (!nb.textContent || nb.dataset.toast !== "1") { /* leave toasts to their own timer */ }
+  const c = S.counts || {downloaded: 0, notfound: 0, error: 0, missing: 0, pending: 0};
+  let msg = "", mk = "";
+  switch (ph) {
+    case "idle": msg = "Load your employee Excel file above to begin."; break;
+    case "loaded": msg = "Ready. This opens Chrome (or Edge) on the ESIC Employer Portal. You log in yourself — passwords and OTPs never touch this tool."; break;
+    case "launching": msg = "Opening the browser…"; mk = "warn"; break;
+    case "waiting_login":
+      msg = "Log in manually in the browser window (user, password, OTP/captcha) and stay on the Employer HOME page, then click “Start downloading”. "
+          + (S.home_detected ? "✔ Home page detected." : "Home page not detected yet."); mk = S.home_detected ? "ok" : "warn"; break;
+    case "running":
+      msg = S.paused ? "Paused — click Resume to continue." : "Downloading… do not log out or use the main portal tab while this runs."; mk = S.paused ? "warn" : ""; break;
+    case "need_login": msg = S.message || "Log in again, then click Resume."; mk = "err"; break;
+    case "finished": msg = `Finished. ${c.downloaded} downloaded, ${c.notfound + c.missing} not found/missing, ${c.error} errors. The browser is still open — you can retry the rest or close it.`; mk = "ok"; break;
+    case "stopped": msg = `Stopped. ${c.pending} still pending. The browser is still open.`; mk = "warn"; break;
+  }
+  const rm = $("#runMsg"); rm.textContent = msg; rm.className = "banner " + mk;
+
+  /* buttons */
+  const show = (id, v) => { $(id).hidden = !v; };
+  show("#btnOpen", ph === "loaded");
+  show("#btnBegin", ph === "waiting_login" || ph === "need_login");
+  $("#btnBegin").textContent = ph === "need_login" ? "Resume" : "Start downloading";
+  show("#btnPause", ph === "running");
+  $("#btnPause").textContent = S.paused ? "Resume" : "Pause";
+  show("#btnStop", ph === "running"); $("#btnStop").disabled = !!S.stopping;
+  show("#btnRerun", ph === "finished" || ph === "stopped");
+  $("#btnRerun").disabled = c.pending + c.error + c.notfound === 0 && !$("#sForce").checked;
+  show("#btnClose", ["waiting_login", "need_login", "finished", "stopped"].includes(ph));
+  $("#btnExport").disabled = !has;
+  $("#autosaveHint").textContent = has ? "Progress is autosaved after every employee to: " + S.excel_autosave : "";
+  $("#btnOpen").disabled = ph !== "loaded";
+
+  /* stats */
+  const t = S.total || 0;
+  $("#cTotal").textContent = t; $("#cDown").textContent = c.downloaded;
+  $("#cNF").textContent = c.notfound + c.missing; $("#cErr").textContent = c.error; $("#cPend").textContent = c.pending;
+  const pct = n => t ? (n / t * 100) + "%" : "0";
+  $("#barOk").style.width = pct(c.downloaded); $("#barWarn").style.width = pct(c.notfound + c.missing); $("#barErr").style.width = pct(c.error);
+  const cur = items.find(i => i.i === S.current);
+  $("#now").innerHTML = cur && ph === "running" ? `Now: <b>${esc(cur.name)}</b> · ${esc(cur.emp)} · IP ${esc(cur.ip)}` : "";
+
+  /* table */
+  if (S.current !== lastCur) { lastCur = S.current; tableDirty = true; }
+  if (tableDirty) renderTable();
+}
+
+function renderTable() {
+  tableDirty = false;
+  const list = filtered();
+  const pages = Math.max(1, Math.ceil(list.length / PAGE));
+  if ($("#follow").checked && S && S.phase === "running" && S.current != null) {
+    const k = list.findIndex(i => i.i === S.current);
+    if (k >= 0) page = Math.floor(k / PAGE);
+  }
+  page = Math.min(Math.max(0, page), pages - 1);
+  const slice = list.slice(page * PAGE, page * PAGE + PAGE);
+  $("#empty").hidden = slice.length > 0;
+  $("#empty").textContent = items.length ? "No employees match this filter." : "Load an employee file to see the list.";
+  $("#tbody").innerHTML = slice.map(it => {
+    const k = statusKey(it), isCur = S && S.phase === "running" && S.current === it.i;
+    const badge = isCur ? `<span class="badge processing">Processing…</span>`
+                        : `<span class="badge ${k}">${BADGE[k]}</span>`;
+    const pdf = it.has_pdf ? `<a class="link" target="_blank" href="/api/pdf?i=${it.i}">Open</a>` : "";
+    return `<tr class="${isCur ? "cur" : ""}"><td>${it.i + 1}</td><td>${esc(it.emp)}</td><td>${esc(it.name)}</td>`
+         + `<td class="mono">${esc(it.ip) || "—"}</td><td>${badge}</td><td class="wrap">${esc(it.remark)}</td><td>${pdf}</td></tr>`;
+  }).join("");
+  $("#pageInfo").textContent = list.length ? `${page * PAGE + 1}–${Math.min(list.length, page * PAGE + PAGE)} of ${list.length}` : "0 of 0";
+  $("#prev").disabled = page === 0; $("#next").disabled = page >= pages - 1;
+}
+
+function appendLog(entries) {
+  if (!entries.length) return;
+  const box = $("#log");
+  const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  const frag = document.createDocumentFragment();
+  for (const e of entries) {
+    const d = document.createElement("div");
+    d.innerHTML = `<span class="t">${esc(e.t)}</span><span class="${esc(e.l)}">${esc(e.m)}</span>`;
+    frag.appendChild(d);
+  }
+  box.appendChild(frag);
+  while (box.childElementCount > 1500) box.removeChild(box.firstChild);
+  if (stick) box.scrollTop = box.scrollHeight;
+}
+
+/* ---------- polling ---------- */
+let polling = false;
+async function poll() {
+  if (polling) return; polling = true;
+  try {
+    const s = await api(`/api/state?since=${logCount}&v=${ver}`);
+    fails = 0; $("#offline").hidden = true;
+    if (s.items) { items = s.items; tableDirty = true; }
+    ver = s.ver; S = s;
+    if (s.log_total < logCount) { $("#log").innerHTML = ""; }
+    if (s.log.length) appendLog(s.log);
+    logCount = s.log_total;
+    render();
+  } catch (e) {
+    if (++fails >= 2) { $("#offline").hidden = false; $("#phasePill").textContent = "Disconnected"; $("#phasePill").className = "pill red"; }
+  } finally { polling = false; }
+}
+poll(); setInterval(poll, 1000);
+</script>
+</body>
+</html>
